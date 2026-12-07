@@ -55,11 +55,36 @@ Rules are matched exact tool → server wildcard → `unknown`. `mode: normal` w
 
 ## Install
 
+The plugin lives in the `plugin/` subdirectory of this repository. Until the
+catalog entry is merged, name the subdir explicitly (the catalog `subdir: plugin`
+field does this automatically after merge):
+
 ```bash
-hermes plugins install devloper961-maker/MCP-Consent-Ledger
+hermes plugins install devloper961-maker/MCP-Consent-Ledger/plugin --ref <40-char-commit-sha> --yes-deps --enable
 hermes mcl init
-hermes mcl report
 ```
+
+After catalog merge: `hermes plugins install mcp-consent-ledger`.
+
+## Verify it works
+
+1. **Unit tests:** `python -m pytest -q tests` → `10 passed`.
+2. **Hermes's own checks:** `hermes plugins doctor plugin --ci` → registration OK;
+   `hermes plugins validate plugin --install-deps` → *Validation passed*, security
+   scan *safe*, no core overrides.
+3. **CLI after install:**
+   ```bash
+   hermes mcl allow mcp__github__get_issue --reason "read-only"
+   hermes mcl report
+   ```
+   `report` shows `chain_valid: true`, counts by tool/decision, and argument
+   **names** only.
+4. **Behavior:** with an explicit `allow` rule, `pre_tool_call` returns no
+   directive (call proceeds); an unlisted MCP tool in strict mode returns an
+   `approve` directive (Hermes asks you). Every call is appended to the ledger
+   with values and result text stripped.
+
+Note: use an isolated `HERMES_HOME` for trials so real profiles are untouched.
 
 ## Disclosure
 
