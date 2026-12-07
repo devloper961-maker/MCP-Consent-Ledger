@@ -1,0 +1,11 @@
+name: mcp-consent-ledger
+version: 0.1.0
+description: "Human-readable MCP tool permissions, per-tool consent enforcement and a tamper-evident audit ledger for Hermes."
+author: devloper961-maker
+provides_tools:
+  - mcl_inventory
+  - mcl_policy_set
+  - mcl_audit_report
+provides_hooks:
+  - pre_tool_call
+  - post_tool_call
