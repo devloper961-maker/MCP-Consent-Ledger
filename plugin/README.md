@@ -4,8 +4,7 @@ A Hermes plugin that makes MCP permissions **readable, enforceable and auditable
 
 ## Why this exists
 
-Research on X and Reddit (2026-12-07, full evidence in
-`research/mcp-demand-x-reddit-2026-12-07.md` in the author's vault) found a repeated,
+Research on X and Reddit (2026-12-07) found a repeated,
 specific ask that is not "another MCP wrapper":
 
 - *"The missing piece for me is less 'more servers' and more lifecycle around the servers we already have… per-tool permissions a human can read before the [tool runs]"* — r/mcp, [What do you wish existed for MCP?](https://reddit.com/r/mcp/comments/1taz9hq)
