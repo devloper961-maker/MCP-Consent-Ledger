@@ -30,8 +30,12 @@ POLICY_SET = {
             },
             "action": {
                 "type": "string",
-                "enum": ["allow", "ask", "deny"],
-                "description": "allow = run without extra approval; ask = human approval each call; deny = block",
+                "enum": ["ask", "deny"],
+                "description": (
+                    "ask = human approval each call; deny = block. Tightening only: "
+                    "granting `allow` is reserved for the user's CLI "
+                    "(`hermes mcl allow TOOL`) and cannot be done from this tool."
+                ),
             },
             "reason": {
                 "type": "string",

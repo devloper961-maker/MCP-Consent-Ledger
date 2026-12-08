@@ -47,7 +47,10 @@ def _cli_handler(args: argparse.Namespace) -> None:
                         "tool": getattr(args, "tool", ""),
                         "action": command,
                         "reason": getattr(args, "reason", ""),
-                    }
+                    },
+                    # The CLI runs as the user: this is the only path that may
+                    # grant consent. The model-facing tool cannot.
+                    allow_grant=True,
                 )
             )
         )

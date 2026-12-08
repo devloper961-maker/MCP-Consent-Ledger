@@ -139,3 +139,63 @@ def test_audit_report_counts_and_chain(plugin):
     assert payload["records"] == 2
     assert payload["by_tool"]["mcp__a__b"] == 2
     assert payload["chain_valid"] is True
+
+
+def test_model_tool_cannot_grant_consent_to_itself(plugin):
+    """The model-facing tool may only tighten; granting stays with the user."""
+    policy, _, tools = plugin
+    payload = json.loads(
+        tools.mcl_policy_set(
+            {"tool": "mcp__github__get_issue", "action": "allow", "reason": "looks safe"}
+        )
+    )
+    assert payload["ok"] is False
+    assert "hermes mcl allow" in payload["error"]
+    current = policy.load_policy()
+    assert "mcp__github__get_issue" not in current["tools"]
+    # Strict mode still escalates it: the grant never took effect.
+    assert policy.decision_for("mcp__github__get_issue", current)[0] == "ask"
+
+
+def test_cli_grant_path_can_still_allow(plugin):
+    """`hermes mcl allow` is the single path that may grant consent."""
+    policy, _, tools = plugin
+    payload = json.loads(
+        tools.mcl_policy_set(
+            {"tool": "mcp__github__get_issue", "action": "allow", "reason": "read only"},
+            allow_grant=True,
+        )
+    )
+    assert payload["ok"] is True
+    assert policy.load_policy()["tools"]["mcp__github__get_issue"]["action"] == "allow"
+
+
+def test_model_tool_can_still_tighten(plugin):
+    policy, _, tools = plugin
+    payload = json.loads(tools.mcl_policy_set({"tool": "mcp__github__get_issue", "action": "deny"}))
+    assert payload["ok"] is True
+    assert policy.decision_for("mcp__github__get_issue", policy.load_policy())[0] == "deny"
+
+
+def test_policy_schema_exposes_only_tightening_actions():
+    schemas = _load("schemas")
+    assert schemas.POLICY_SET["parameters"]["properties"]["action"]["enum"] == ["ask", "deny"]
+
+
+def test_wildcard_for_a_server_name_with_double_underscore_is_rejected(plugin):
+    """A `mcp__a__b__*` rule can never match; refuse it instead of storing it."""
+    policy, _, tools = plugin
+    payload = json.loads(tools.mcl_policy_set({"tool": "mcp__a__b__*", "action": "ask"}))
+    assert payload["ok"] is False
+    assert policy.is_policy_target("mcp__a__b__*") is False
+    assert policy.is_policy_target("mcp__a__*") is True
+    assert policy.is_policy_target("mcp__a__b") is True
+
+
+def test_ambiguous_names_are_split_consistently(plugin):
+    policy, _, _ = plugin
+    assert policy.split_mcp_tool("mcp__a__b") == ("a", "b")
+    assert policy.split_mcp_tool("mcp__a__b__c") == ("a", "b__c")
+    assert policy.split_mcp_tool("mcp__a__") is None
+    assert policy.split_mcp_tool("mcp__a") is None
+    assert policy.split_mcp_tool("read_file") is None

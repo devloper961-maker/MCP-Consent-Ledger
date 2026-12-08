@@ -79,6 +79,35 @@ def is_mcp_tool(tool_name: str) -> bool:
     return isinstance(tool_name, str) and tool_name.startswith("mcp__")
 
 
+def split_mcp_tool(tool_name: str) -> tuple[str, str] | None:
+    """Split ``mcp__server__tool`` into ``(server, tool)``, or None if ambiguous.
+
+    Hermes names MCP tools ``mcp__{server}__{tool}``. A server whose own name
+    contains ``__`` cannot be addressed unambiguously by the ``mcp__server__*``
+    wildcard form, so such names are rejected here (and when a rule is written)
+    instead of silently producing a wildcard that can never match.
+    """
+    if not is_mcp_tool(tool_name):
+        return None
+    rest = tool_name[len("mcp__") :]
+    server, separator, tool = rest.partition("__")
+    if not separator or not server or not tool or "__" in server:
+        return None
+    return server, tool
+
+
+def is_policy_target(tool_name: str) -> bool:
+    """True for a settable rule target: an exact tool or ``mcp__server__*``."""
+    if not is_mcp_tool(tool_name):
+        return False
+    rest = tool_name[len("mcp__") :]
+    if rest.endswith("__*"):
+        server = rest[: -len("__*")]
+        return bool(server) and "__" not in server
+    split = split_mcp_tool(tool_name)
+    return split is not None and split[1] != "*"
+
+
 def decision_for(tool_name: str, policy: dict[str, Any] | None = None) -> tuple[str, str] | None:
     """Return (action, human-readable reason) for an MCP tool, else None."""
     if not is_mcp_tool(tool_name):
@@ -89,9 +118,9 @@ def decision_for(tool_name: str, policy: dict[str, Any] | None = None) -> tuple[
     if isinstance(entry, dict) and entry.get("action") in _ACTIONS:
         reason = str(entry.get("reason") or "explicit per-tool policy")
         return entry["action"], reason
-    parts = tool_name.split("__")
-    server = parts[1] if len(parts) > 2 else ""
-    server_entry = tools.get(f"mcp__{server}__*")
+    split = split_mcp_tool(tool_name)
+    server = split[0] if split else ""
+    server_entry = tools.get(f"mcp__{server}__*") if server else None
     if isinstance(server_entry, dict) and server_entry.get("action") in _ACTIONS:
         reason = str(server_entry.get("reason") or f"policy for MCP server {server}")
         return server_entry["action"], reason

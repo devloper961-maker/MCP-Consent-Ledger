@@ -49,15 +49,35 @@ def mcl_inventory(args: dict | None = None, **kwargs: Any) -> str:
         return _json({"ok": False, "error": f"inventory failed: {exc}"})
 
 
-def mcl_policy_set(args: dict | None = None, **kwargs: Any) -> str:
+def mcl_policy_set(
+    args: dict | None = None, *, allow_grant: bool = False, **kwargs: Any
+) -> str:
+    """Set one tool's consent rule.
+
+    ``allow_grant`` is False for the model-facing tool: the model may only
+    tighten consent (``ask``/``deny``). Granting ``allow`` stays with the user
+    through ``hermes mcl allow``, which passes ``allow_grant=True``. Otherwise a
+    compromised or misled model could approve an MCP tool for itself.
+    """
     args = args or {}
     tool = str(args.get("tool") or "").strip()
-    if not policy.is_mcp_tool(tool) and not (
-        tool.startswith("mcp__") and tool.endswith("__*") and len(tool.split("__")) == 3
-    ):
-        return _json({"ok": False, "error": "tool must be mcp__server__tool or mcp__server__*"})
+    if not policy.is_policy_target(tool):
+        return _json(
+            {"ok": False, "error": "tool must be mcp__server__tool or mcp__server__*"}
+        )
     try:
         action = policy.normalize_action(args.get("action", ""))
+        if action == "allow" and not allow_grant:
+            return _json(
+                {
+                    "ok": False,
+                    "error": (
+                        "granting consent is reserved for the user: run "
+                        f"`hermes mcl allow {tool}`. This tool can only set "
+                        "`ask` or `deny`."
+                    ),
+                }
+            )
         reason = str(args.get("reason") or f"user set {action}").strip()[:300]
         current = policy.load_policy()
         current["tools"][tool] = {"action": action, "reason": reason}

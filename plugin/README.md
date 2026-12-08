@@ -34,6 +34,11 @@ Hermes core.
    verifies the ledger chain.
 4. **CLI** — `hermes mcl init|report|allow TOOL|ask TOOL|deny TOOL`.
 
+**The model can only tighten.** `mcl_policy_set` exposes `ask` and `deny` only:
+granting `allow` is reserved for the user's CLI (`hermes mcl allow TOOL`), so a
+compromised or misled model cannot approve an MCP tool for itself. A model call
+that asks for `allow` is refused even if a client ignores the schema enum.
+
 ## Policy format
 
 Stored at `<hermes home>/plugin-data/mcp-consent-ledger/policy.json` (profile-scoped):
@@ -52,6 +57,10 @@ Stored at `<hermes home>/plugin-data/mcp-consent-ledger/policy.json` (profile-sc
 
 Rules are matched exact tool → server wildcard → `unknown`. `mode: normal` with
 `unknown: allow` is possible but not recommended.
+
+A wildcard server name may not contain `__`: `mcp__server__tool` is partitioned
+at the first `__`, so `mcp__a__b__*` could never match a real tool. Such a rule
+is refused when it is written instead of being stored as a dead entry.
 
 ## Install
 
